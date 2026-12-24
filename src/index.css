@@ -1,0 +1,299 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: "Nunito", "Quicksand", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: "Nunito", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: "Nunito", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    --nature-bg: #F6F2E8;
+    --nature-surface: #FFFEFA;
+    --nature-surface-soft: #FAF7F0;
+    --nature-border: #E2D9C5;
+    --nature-primary: #2F5D46;
+    --nature-primary-hover: #234735;
+    --nature-gold: #C48B3B;
+    --nature-secondary: #EAEFE6;
+    --nature-secondary-text: #2A523E;
+    --nature-ink: #233026;
+    --nature-muted: #636E5E;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #F6F2E8;
+    background-image:
+      linear-gradient(180deg, rgba(242, 232, 208, 0.62) 0%, rgba(246, 242, 232, 0) 340px),
+      radial-gradient(rgba(196, 139, 59, 0.13) 1.2px, transparent 1.2px);
+    background-size: 100% 100%, 24px 24px;
+    background-attachment: fixed;
+    color: #233026;
+    margin: 0;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Warm parchment & deep botanical laurel card elevation */
+.nature-card {
+  background-color: #FFFEFA;
+  border: 1px solid #E2D9C5;
+  box-shadow: 0 8px 24px rgba(47, 93, 70, 0.06), 0 1px 3px rgba(148, 99, 26, 0.05);
+}
+
+.nature-card-interactive {
+  background-color: #FFFEFA;
+  border: 1px solid #E2D9C5;
+  box-shadow: 0 8px 24px rgba(47, 93, 70, 0.06), 0 1px 3px rgba(148, 99, 26, 0.05);
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease;
+}
+
+.nature-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: #CBBF9F;
+  box-shadow: 0 12px 28px rgba(47, 93, 70, 0.11), 0 2px 6px rgba(196, 139, 59, 0.08);
+}
+
+.nature-btn {
+  transition: transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.nature-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.nature-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.nature-primary-shadow {
+  box-shadow: 0 6px 16px rgba(47, 93, 70, 0.22);
+}
+
+.nature-primary-shadow:hover:not(:disabled) {
+  box-shadow: 0 8px 20px rgba(35, 71, 53, 0.28);
+}
+
+/* Cute bouncing sprout & wave dots loading keyframes */
+@keyframes sproutBounce {
+  0%, 100% {
+    transform: translateY(0) rotate(-4deg) scale(1);
+  }
+  45% {
+    transform: translateY(-7px) rotate(5deg) scale(1.08);
+  }
+  70% {
+    transform: translateY(-2px) rotate(-2deg) scale(0.98);
+  }
+}
+
+@keyframes natureWaveDot {
+  0%, 80%, 100% {
+    transform: translateY(0) scale(0.85);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-5px) scale(1.15);
+    opacity: 1;
+  }
+}
+
+.animate-sprout-bounce {
+  animation: sproutBounce 1.2s ease-in-out infinite;
+}
+
+.animate-nature-dot-1 {
+  animation: natureWaveDot 1.15s ease-in-out infinite 0ms;
+}
+
+.animate-nature-dot-2 {
+  animation: natureWaveDot 1.15s ease-in-out infinite 160ms;
+}
+
+.animate-nature-dot-3 {
+  animation: natureWaveDot 1.15s ease-in-out infinite 320ms;
+}
+
+/* Academic Forest gentle breeze sway, floating droplet, and starlight sparkle */
+@keyframes forestSway {
+  0%, 100% {
+    transform: rotate(-2.2deg);
+  }
+  50% {
+    transform: rotate(2.4deg);
+  }
+}
+
+@keyframes forestFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3.5px);
+  }
+}
+
+@keyframes forestSparkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+}
+
+.animate-forest-sway {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: forestSway 4.2s ease-in-out infinite;
+}
+
+.animate-forest-float {
+  animation: forestFloat 3s ease-in-out infinite;
+}
+
+.animate-forest-sparkle-1 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: forestSparkle 2.4s ease-in-out infinite 0ms;
+}
+
+.animate-forest-sparkle-2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: forestSparkle 2.8s ease-in-out infinite 700ms;
+}
+
+.animate-forest-sparkle-3 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: forestSparkle 2.6s ease-in-out infinite 1300ms;
+}
+
+@keyframes forestTreeGrow {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.58);
+  }
+  58% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.06);
+  }
+  80% {
+    transform: translateY(1px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-forest-grow {
+  transform-origin: bottom center;
+  animation: forestTreeGrow 680ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* Restrained acceptance celebration leaf & confetti burst (compositor-only) */
+@keyframes congratsParticleDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0) rotate(0deg) scale(0.75);
+  }
+  16% {
+    opacity: 0.92;
+  }
+  82% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift-x, 12px), 108px, 0) rotate(var(--drift-rot, 160deg)) scale(0.95);
+  }
+}
+
+.animate-congrats-particle {
+  animation: congratsParticleDrift var(--drift-dur, 2.4s) cubic-bezier(0.22, 1, 0.36, 1) var(--drift-delay, 0ms) both;
+}
+
+.forest-plot-card {
+  transition: transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 200ms ease,
+    border-color 180ms ease;
+}
+
+.forest-plot-card:hover {
+  transform: translateY(-5px) scale(1.03);
+  border-color: #C4A974;
+  box-shadow: 0 14px 30px rgba(47, 93, 70, 0.13);
+}
+
+.forest-plot-card:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nature-card-interactive,
+  .nature-btn,
+  .forest-plot-card {
+    transition: none;
+  }
+  .nature-card-interactive:hover,
+  .nature-btn:hover:not(:disabled),
+  .nature-btn:active:not(:disabled),
+  .forest-plot-card:hover,
+  .forest-plot-card:active {
+    transform: none;
+  }
+  .animate-sprout-bounce,
+  .animate-nature-dot-1,
+  .animate-nature-dot-2,
+  .animate-nature-dot-3,
+  .animate-forest-sway,
+  .animate-forest-float,
+  .animate-forest-sparkle-1,
+  .animate-forest-sparkle-2,
+  .animate-forest-sparkle-3,
+  .animate-forest-grow,
+  .animate-congrats-particle {
+    animation: none;
+  }
+}
+
+/* Warm parchment-gold custom scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #D6CCB6;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #BCA984;
+}
