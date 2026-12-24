@@ -59,6 +59,7 @@ interface TrackingDashboardProps {
   onOpenVaultPrefill: (journalName: string) => void;
   onOpenVaultEdit: (entryId: string) => void;
   onUnlockVault: (passphrase: string) => Promise<boolean>;
+  onOpenChecklist: (journalName?: string) => void;
 }
 
 interface HoveredSegmentState {
@@ -81,6 +82,7 @@ export const TrackingDashboard: React.FC<TrackingDashboardProps> = ({
   onOpenVaultPrefill,
   onOpenVaultEdit,
   onUnlockVault,
+  onOpenChecklist,
 }) => {
   const [scaleMode, setScaleMode] = useState<'proportional' | 'normalized'>('proportional');
   const [hoveredSeg, setHoveredSeg] = useState<HoveredSegmentState | null>(null);
@@ -205,14 +207,24 @@ export const TrackingDashboard: React.FC<TrackingDashboardProps> = ({
             ? 'Click "Mark as Submitted" on any journal or special issue card, or add a record manually / via screenshot & PDF parsing to visualize your multi-round submission journey.'
             : '您可以在“期刊推荐”或“特刊检索”卡片底部点击「标记为已投稿」，或点击下方按钮通过文件、截图或手动方式录入投稿记录，静待花开。'}
         </p>
-        <button
-          type="button"
-          onClick={onAddNew}
-          className="mt-6 h-11 px-6 rounded-full bg-[#2F5D46] hover:bg-[#234735] text-white text-sm font-bold inline-flex items-center gap-1.5 nature-btn nature-primary-shadow"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{isEn ? 'Add / Update First Submission' : '新增 / 更新第一条投稿记录'}</span>
-        </button>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={onAddNew}
+            className="h-11 px-6 rounded-full bg-[#2F5D46] hover:bg-[#234735] text-white text-sm font-bold inline-flex items-center gap-1.5 nature-btn nature-primary-shadow cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isEn ? 'Add / Update First Submission' : '新增 / 更新第一条投稿记录'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenChecklist()}
+            className="h-11 px-5 rounded-full bg-[#F4F8F2] hover:bg-[#E7F0E5] text-[#2A523E] border border-[#C6D8C8] text-sm font-bold inline-flex items-center gap-1.5 nature-btn cursor-pointer"
+          >
+            <span aria-hidden="true">📋</span>
+            <span>{isEn ? 'Format Checklist' : '投稿格式核对'}</span>
+          </button>
+        </div>
       </div>
     );
   }
@@ -354,7 +366,15 @@ export const TrackingDashboard: React.FC<TrackingDashboardProps> = ({
                 : '按首投时间顺序呈现每轮投稿最终状态与该轮总耗时'}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenChecklist(stats.latestRound?.journalName)}
+              className="h-9 px-3.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#2A523E] bg-[#F4F8F2] hover:bg-[#E7F0E5] border border-[#C6D8C8] rounded-full transition-all whitespace-nowrap shrink-0 nature-btn cursor-pointer"
+            >
+              <span aria-hidden="true">📋</span>
+              <span>{isEn ? 'Format Checklist' : '投稿格式核对'}</span>
+            </button>
             {!stats.isStalledOver30Days &&
               stats.latestRound &&
               stats.daysInLatestStatus > 0 && (

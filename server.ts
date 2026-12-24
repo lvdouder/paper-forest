@@ -1620,6 +1620,224 @@ CRITICAL LANGUAGE RULES:
     }
   });
 
+  app.post('/api/submission-checklist', async (req, res) => {
+    try {
+      const { journalName, guideText, manuscriptTitle, lang } = req.body as {
+        journalName?: string;
+        guideText?: string;
+        manuscriptTitle?: string;
+        lang?: 'zh' | 'en';
+      };
+
+      const isEn = lang === 'en';
+      const cleanedJournal = (journalName || '').trim();
+      const cleanedGuide = (guideText || '').trim().slice(0, 28000);
+      const hasGuide = cleanedGuide.length >= 20;
+
+      if (!cleanedJournal) {
+        return res.status(400).json({
+          error: isEn
+            ? 'Please enter a target journal name first.'
+            : '请先输入目标期刊名称。',
+        });
+      }
+
+      const VALID_CATEGORIES = new Set([
+        'structure',
+        'blinding',
+        'formatting',
+        'figures',
+        'references',
+        'attachments',
+      ]);
+
+      const CHECKLIST_SCHEMA = {
+        type: 'object',
+        properties: {
+          summaryNote: {
+            type: 'string',
+            description:
+              'Brief 1-2 sentence overview of key submission formatting priorities or reminders for this journal.',
+          },
+          officialGuideUrl: {
+            type: 'string',
+            description:
+              'Verified official journal homepage or Guide for Authors URL if 100% certain; otherwise empty string "".',
+          },
+          items: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                categoryId: {
+                  type: 'string',
+                  description:
+                    'Strictly one of: structure, blinding, formatting, figures, references, attachments',
+                },
+                title: {
+                  type: 'string',
+                  description: 'Concise actionable checklist item title (1 short line).',
+                },
+                detail: {
+                  type: 'string',
+                  description:
+                    'Specific actionable explanation. Never invent uncertain numbers or fees.',
+                },
+                sourceTag: {
+                  type: 'string',
+                  description:
+                    'Strictly "official_guide" ONLY if directly stated in the pasted Guide for Authors text; otherwise "verify_official".',
+                },
+              },
+              required: ['categoryId', 'title', 'detail', 'sourceTag'],
+            },
+          },
+        },
+        required: ['summaryNote', 'officialGuideUrl', 'items'],
+      };
+
+      const sourceIntegrityRule = hasGuide
+        ? isEn
+          ? `SOURCE INTEGRITY & ANTI-HALLUCINATION RULES (OFFICIAL GUIDE PROVIDED):
+1. The user pasted official Guide for Authors text below. Extract concrete requirements STRICTLY from the pasted text wherever present, and set their sourceTag to "official_guide".
+2. Do NOT fabricate numbers, word limits, DPI values, or templates that are NOT in the pasted text.
+3. Cover all 6 categories. If a category is not mentioned in the pasted excerpt, still include 1-2 practical standard checks for that category, explicitly note that it was not stated in the pasted excerpt, and set sourceTag to "verify_official".`
+          : `【严谨性防幻觉规则（用户已粘贴官网 Guide for Authors 原文）】：
+1. 请严格依据用户粘贴的官网投稿指南原文逐条提取具体要求，凡是原文明确提及的条目，sourceTag 必须设为 "official_guide"。
+2. 严禁编造原文中未提及的具体数字（如字数上限、费用、DPI 数值或具体模板名称）。
+3. 必须覆盖全部 6 大分类；若某个分类在所贴原文中未涉及，可补充 1-2 条常见必核项，并明确说明“所贴指南未提及”，其 sourceTag 必须设为 "verify_official"。`
+        : isEn
+          ? `SOURCE INTEGRITY & ANTI-HALLUCINATION RULES (JOURNAL NAME ONLY — NO GUIDE TEXT):
+1. The user did NOT paste the Guide for Authors text. Generate a practical reference checklist based on common editorial norms for "${cleanedJournal}" and its publisher.
+2. STRICTLY FORBID fabricating uncertain specific numbers (exact word limits, exact APC fees, exact reference caps, or specific template links). Use careful phrasing like "Check the journal's exact word limit (typically...)" or "Confirm single- vs double-blind policy on the submission portal".
+3. EVERY item MUST have sourceTag set to "verify_official" since no official guide excerpt was provided.`
+          : `【严谨性防幻觉规则（仅提供期刊名，未粘贴官网指南）】：
+1. 用户未粘贴 Guide for Authors 原文，请基于「${cleanedJournal}」及其出版社常见投稿规范生成实用参考核对清单。
+2. 严禁编造不确定的具体数字或硬性指标（如不确定的精确字数上限、最新费用、具体模板要求或引用数量上限），应使用严谨稳妥的表述提示作者核实。
+3. 由于未提供官网原文，每一条的 sourceTag 必须严格设为 "verify_official"。`;
+
+      const categoryInstructions = isEn
+        ? `REQUIRED 6 CATEGORIES (provide 2-4 concise, non-redundant actionable items per category, ~14-20 items total):
+1. "structure" — Manuscript Structure & Word Limits (main text/abstract word limit, title style, Highlights/Key Points, keyword count)
+2. "blinding" — Blinding & Anonymization (single-blind vs double-blind, separate Title Page, removing author/funding/acknowledgment identifiers from main text)
+3. "formatting" — Formatting & File Types (Word/LaTeX format, font & line spacing, line numbers, section ordering)
+4. "figures" — Figures, Tables & Supplementary (TIFF/EPS/PDF image format, DPI resolution, captions placement, table formatting, supplementary files)
+5. "references" — References & Citation Style (APA / numbered / author-year style, DOI & reference count norms)
+6. "attachments" — Required Additional Files & Declarations (Cover Letter, CRediT author contributions, Data Availability Statement, Conflict of Interest, AI-use disclosure, Ethics approval if applicable)`
+        : `【必须完整覆盖的 6 大分类（每类 2~4 条简洁可执行的核对项，总计约 14~20 条）】：
+1. "structure"（稿件结构与字数）：正文/摘要字数上限、标题格式要求、Highlights / Key Points、关键词数量
+2. "blinding"（盲审与匿名要求）：单盲/双盲模式、是否需拆分独立的 Title Page、正文隐匿作者及基金/致谢信息
+3. "formatting"（排版与文件格式）：Word/LaTeX 文件格式、字体行距、连续行号/页码、标准章节顺序
+4. "figures"（图表与补充材料）：图片格式 TIFF/EPS/PDF、分辨率 DPI 要求、图注/表注位置、三线表规范、Supplementary 文件要求
+5. "references"（参考文献与引用风格）：APA / 编号制 / 著者-出版年制、DOI 与文献数量规范、格式一致性
+6. "attachments"（必备附加文件与声明）：Cover Letter、CRediT 作者贡献声明、数据可用性声明（Data Availability）、利益冲突声明、AI 使用声明等`;
+
+      const prompt = `Target Journal: ${cleanedJournal}
+${manuscriptTitle?.trim() ? `Manuscript Title (for context): ${manuscriptTitle.trim()}` : ''}
+
+${
+  hasGuide
+    ? `--- PASTED GUIDE FOR AUTHORS TEXT ---\n${cleanedGuide}\n--- END OF GUIDE TEXT ---`
+    : '(No Guide for Authors text pasted; generate a careful reference checklist based on common conventions for this journal.)'
+}
+
+${sourceIntegrityRule}
+
+${categoryInstructions}
+
+OFFICIAL URL RULE:
+- Only fill "officialGuideUrl" if you are 100% certain of the exact, valid official publisher homepage or Guide for Authors URL for "${cleanedJournal}". Otherwise set it to "".
+
+OUTPUT LANGUAGE:
+- Write ALL titles, details, and summaryNote in crisp, clear ${isEn ? 'ACADEMIC ENGLISH' : 'SIMPLIFIED CHINESE (keep standard English academic terms like Title Page, Highlights, CRediT, TIFF, DPI, Cover Letter naturally where appropriate)'}.
+- Strictly follow the JSON Schema.`;
+
+      const ai = getAiClient(req, isEn);
+      const interaction = await ai.interactions.create({
+        model: 'gemini-helium',
+        input: prompt,
+        system_instruction: isEn
+          ? 'You are a meticulous academic publishing & journal production editor. Generate accurate, structured pre-submission formatting checklists across the 6 required categories. Never hallucinate uncertain word limits, fees, or URLs. Strictly adhere to the JSON Schema.'
+          : '你是严谨细致的国际学术期刊出版编辑与投稿合规顾问，擅长按 6 大类生成清晰可执行的投前格式核对清单。严禁编造不确定的具体字数上限、费用、模板或官网链接，严格遵循 JSON Schema。',
+        generation_config: {
+          thinking_level: 'low',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: CHECKLIST_SCHEMA,
+        },
+        store: false,
+      });
+
+      const rawText = interaction.output_text;
+      if (!rawText) {
+        return res.status(502).json({
+          error: isEn
+            ? 'Failed to generate submission checklist. Please retry.'
+            : '未能生成投稿核对清单，请重试。',
+        });
+      }
+
+      const parsed = JSON.parse(extractJsonText(rawText)) as {
+        summaryNote?: string;
+        officialGuideUrl?: string;
+        items?: Array<{
+          categoryId?: string;
+          title?: string;
+          detail?: string;
+          sourceTag?: string;
+        }>;
+      };
+
+      const sanitizedItems = (Array.isArray(parsed.items) ? parsed.items : [])
+        .filter((item) => item && typeof item.title === 'string' && item.title.trim())
+        .map((item, idx) => {
+          const categoryId = VALID_CATEGORIES.has(item.categoryId || '')
+            ? (item.categoryId as string)
+            : 'attachments';
+          // Hard server-side anti-hallucination guard: only allow "official_guide" when user actually pasted Guide text
+          const sourceTag =
+            hasGuide && item.sourceTag === 'official_guide'
+              ? 'official_guide'
+              : 'verify_official';
+          return {
+            id: `chk_${Date.now()}_${idx}`,
+            categoryId,
+            title: item.title!.trim(),
+            detail: (item.detail || '').trim(),
+            sourceTag,
+            checked: false,
+          };
+        });
+
+      return res.json({
+        journalName: cleanedJournal,
+        usedOfficialGuide: hasGuide,
+        summaryNote: (parsed.summaryNote || '').trim(),
+        officialGuideUrl: sanitizeOfficialUrl(parsed.officialGuideUrl),
+        items: sanitizedItems,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (err: unknown) {
+      const isEn = req.body?.lang === 'en';
+      if (!(err instanceof ApiKeyError)) {
+        console.error(
+          'Error in /api/submission-checklist:',
+          err instanceof Error ? err.message : 'Unknown error'
+        );
+      }
+      return sendAiRouteError(
+        res,
+        err,
+        isEn
+          ? 'Failed to generate submission checklist. Please retry.'
+          : '生成投稿核对清单失败，请稍后重试。',
+        isEn
+      );
+    }
+  });
+
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

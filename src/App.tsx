@@ -9,7 +9,9 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  ClipboardCheck,
   Copy,
+  Eye,
   FileSearch,
   FolderPlus,
   Layers,
@@ -28,9 +30,11 @@ import {
 import { WaitingSeedIllustration } from './components/ForestPlants';
 import { JournalVaultDrawer } from './components/JournalVaultDrawer';
 import { ManuscriptPanel } from './components/ManuscriptPanel';
+import { NoKeyGuideModal } from './components/NoKeyGuideModal';
 import { PublishedPaperPayload } from './components/PlantPublishedModal';
 import { RecommendationPanels } from './components/RecommendationPanels';
 import { ReminderLetterModal } from './components/ReminderLetterModal';
+import { SubmissionChecklistPanel } from './components/SubmissionChecklistPanel';
 import {
   SubmissionModal,
   SubmissionModalInitialData,
@@ -41,6 +45,7 @@ import { TrackingDashboard } from './components/TrackingDashboard';
 import {
   ActiveResultTab,
   AppLanguage,
+  JournalChecklistRecord,
   JournalCredential,
   JournalRecommendation,
   ManuscriptInput,
@@ -57,6 +62,12 @@ import {
   loadUserGeminiApiKey,
   saveUserGeminiApiKey,
 } from './utils/apiKeyStorage';
+import {
+  buildChecklistPrompt,
+  buildJournalRecommendPrompt,
+  copyTextToClipboard,
+  getDemoRecommendation,
+} from './utils/noKeyToolkit';
 import {
   computeEffectiveExcludedJournals,
   computeProjectStats,
@@ -79,6 +90,9 @@ import {
   saveStoredVault,
   verifyVaultKey,
 } from './utils/vaultCrypto';
+
+const APP_VERSION = 'v1.2';
+const APP_UPDATED_AT = '2026-12-24';
 
 const STORAGE_KEY = 'paper_forest_workspace_v1';
 const LANG_STORAGE_KEY = 'pubpilot_lang_v1';
@@ -210,6 +224,12 @@ function normalizeProject(raw: PaperProject): PaperProject {
     },
     submissions: Array.isArray(raw.submissions) ? raw.submissions : [],
     hasShownCongratsPrompt: Boolean(raw.hasShownCongratsPrompt),
+    checklists:
+      raw.checklists && typeof raw.checklists === 'object' ? raw.checklists : {},
+    activeChecklistJournal:
+      typeof raw.activeChecklistJournal === 'string'
+        ? raw.activeChecklistJournal
+        : undefined,
   };
 }
 
@@ -311,6 +331,20 @@ export default function App() {
     journalName?: string;
     paperTitle?: string;
   }>({ open: false });
+  const [checklistOfficialUrlHint, setChecklistOfficialUrlHint] = useState<string | undefined>(
+    undefined
+  );
+
+  // Zero-friction No-Key modal & memory-only Demo Preview states (never persisted to localStorage)
+  const [noKeyGuideState, setNoKeyGuideState] = useState<{
+    open: boolean;
+    context: 'recommend' | 'checklist';
+    checklistJournalName?: string;
+    checklistGuideText?: string;
+  }>({ open: false, context: 'recommend' });
+  const [isDemoRecommendActive, setIsDemoRecommendActive] = useState(false);
+  const [demoExcludedKeys, setDemoExcludedKeys] = useState<Set<string>>(() => new Set());
+  const [checklistDemoTriggerToken, setChecklistDemoTriggerToken] = useState(0);
 
   const isEn = lang === 'en';
   // Regional metrics linkage: always show CAS in ZH mode; optional switch in EN mode
@@ -450,6 +484,95 @@ export default function App() {
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
+  };
+
+  const handleCopyRecommendPrompt = async () => {
+    const promptText = buildJournalRecommendPrompt(
+      currentInput,
+      currentSubmissions,
+      lang,
+      showCasMetrics
+    );
+    const ok = await copyTextToClipboard(promptText);
+    if (ok) {
+      showToast(
+        isEn
+          ? 'Tailored prompt copied! Paste directly into DeepSeek / Kimi / ChatGPT / Gemini Web.'
+          : '已复制专属提示词！直接粘贴到 DeepSeek / Kimi / ChatGPT / Gemini 网页版即可使用'
+      );
+    } else {
+      showToast(
+        isEn ? 'Copy failed, please try again.' : '复制失败，请稍后重试',
+        'error'
+      );
+    }
+  };
+
+  const handleCopyChecklistPromptFromGuide = async (
+    journalName: string,
+    guideText: string
+  ) => {
+    const promptText = buildChecklistPrompt(
+      journalName,
+      guideText,
+      currentInput.title || activeProject?.name || '',
+      lang
+    );
+    const ok = await copyTextToClipboard(promptText);
+    if (ok) {
+      showToast(
+        isEn
+          ? 'Tailored prompt copied! Paste directly into DeepSeek / Kimi / ChatGPT / Gemini Web.'
+          : '已复制专属提示词！直接粘贴到 DeepSeek / Kimi / ChatGPT / Gemini 网页版即可使用'
+      );
+    } else {
+      showToast(
+        isEn ? 'Copy failed, please try again.' : '复制失败，请稍后重试',
+        'error'
+      );
+    }
+  };
+
+  const handleActivateDemoRecommend = () => {
+    setIsDemoRecommendActive(true);
+    setDemoExcludedKeys(new Set());
+    setForestOpen(false);
+    setRecommendError(null);
+    if (activeTab === 'tracking' || activeTab === 'checklist') {
+      setActiveTab('journals');
+    }
+    showToast(
+      isEn
+        ? 'Demo preview loaded — zero API cost, never touches your real records'
+        : '已加载示例预览效果，不会影响您的真实论文记录'
+    );
+  };
+
+  const handleClearDemoRecommend = () => {
+    setIsDemoRecommendActive(false);
+    setDemoExcludedKeys(new Set());
+  };
+
+  const handleExcludeDemoJournal = (journalName: string) => {
+    const cleaned = journalName.trim();
+    const key = normalizeJournalKey(cleaned);
+    if (!cleaned || !key) return;
+    setDemoExcludedKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+    showToast(
+      isEn
+        ? `Hidden "${cleaned}" in demo preview (real records unaffected)`
+        : `已在示例预览中排除「${cleaned}」（不影响您的真实论文记录）`
+    );
+  };
+
+  const handleActivateDemoChecklist = () => {
+    setForestOpen(false);
+    setActiveTab('checklist');
+    setChecklistDemoTriggerToken((prev) => prev + 1);
   };
 
   const handleCopyXhsId = async () => {
@@ -641,6 +764,8 @@ export default function App() {
     setWorkspace((prev) => ({ ...prev, activeProjectId: id }));
     setRecommendError(null);
     setForestOpen(false);
+    setIsDemoRecommendActive(false);
+    setDemoExcludedKeys(new Set());
   };
 
   const handleJumpToProjectTimeline = (projectId: string) => {
@@ -648,6 +773,7 @@ export default function App() {
     setActiveTab('tracking');
     setRecommendError(null);
     setForestOpen(false);
+    setIsDemoRecommendActive(false);
   };
 
   const ensureActiveProjectExists = () => {
@@ -683,6 +809,8 @@ export default function App() {
     }));
     setActiveTab('journals');
     setForestOpen(false);
+    setIsDemoRecommendActive(false);
+    setDemoExcludedKeys(new Set());
     setRecommendError(null);
     setDetectError(null);
     showToast(isEn ? `Created project "${name}"` : `已新建论文项目「${name}」`);
@@ -973,7 +1101,7 @@ export default function App() {
   // AI Auto-Detect Primary & Interdisciplinary Disciplines
   const handleDetectDisciplines = async () => {
     if (!userApiKey.trim()) {
-      handleRequireApiKey();
+      setNoKeyGuideState({ open: true, context: 'recommend' });
       return;
     }
 
@@ -1051,7 +1179,7 @@ export default function App() {
   // Closed-Loop AI Journal & Special Issue Recommendation
   const handleRunRecommend = async () => {
     if (!userApiKey.trim()) {
-      handleRequireApiKey();
+      setNoKeyGuideState({ open: true, context: 'recommend' });
       return;
     }
 
@@ -1064,10 +1192,12 @@ export default function App() {
       return;
     }
 
+    setIsDemoRecommendActive(false);
+    setDemoExcludedKeys(new Set());
     setIsRecommending(true);
     setRecommendError(null);
     setDetectError(null);
-    if (activeTab === 'tracking') {
+    if (activeTab === 'tracking' || activeTab === 'checklist') {
       setActiveTab('journals');
     }
 
@@ -1180,7 +1310,7 @@ export default function App() {
   // Load 6 additional unique journals excluding already-recommended and already-submitted journals
   const handleLoadMoreJournals = async () => {
     if (!userApiKey.trim()) {
-      handleRequireApiKey();
+      setNoKeyGuideState({ open: true, context: 'recommend' });
       return;
     }
 
@@ -1518,17 +1648,86 @@ export default function App() {
     }
   };
 
+  // Submission Format Checklist Handlers (per-project & per-journal localStorage sync)
+  const handleOpenChecklist = (target?: { journalName?: string; officialUrl?: string }) => {
+    ensureActiveProjectExists();
+    const cleanedName = (target?.journalName || '').trim();
+    setChecklistOfficialUrlHint(target?.officialUrl);
+    if (cleanedName) {
+      updateActiveProject((proj) => ({
+        ...proj,
+        activeChecklistJournal: cleanedName,
+      }));
+    }
+    setActiveTab('checklist');
+  };
+
+  const handleChangeActiveChecklistJournal = (journalName: string, officialUrl?: string) => {
+    setChecklistOfficialUrlHint(officialUrl);
+    updateActiveProject((proj) => ({
+      ...proj,
+      activeChecklistJournal: journalName,
+    }));
+  };
+
+  const handleSaveChecklist = (record: JournalChecklistRecord) => {
+    const key = normalizeJournalKey(record.journalName);
+    if (!key) return;
+    updateActiveProject((proj) => ({
+      ...proj,
+      activeChecklistJournal: record.journalName,
+      checklists: {
+        ...(proj.checklists ?? {}),
+        [key]: record,
+      },
+    }));
+  };
+
+  const handleDeleteChecklist = (journalKey: string) => {
+    updateActiveProject((proj) => {
+      const nextChecklists = { ...(proj.checklists ?? {}) };
+      delete nextChecklists[journalKey];
+      const remainingRecords = Object.values(nextChecklists);
+      const currentActiveKey = normalizeJournalKey(proj.activeChecklistJournal || '');
+      return {
+        ...proj,
+        checklists: nextChecklists,
+        activeChecklistJournal:
+          currentActiveKey === journalKey
+            ? remainingRecords[0]?.journalName ?? ''
+            : proj.activeChecklistJournal,
+      };
+    });
+    showToast(isEn ? 'Deleted saved checklist' : '已删除该期刊核对清单');
+  };
+
+  const demoRecommendation = useMemo(
+    () => (isDemoRecommendActive ? getDemoRecommendation(lang) : null),
+    [isDemoRecommendActive, lang]
+  );
+  const displayedRecommendation = isDemoRecommendActive
+    ? demoRecommendation
+    : activeProject?.recommendation ?? null;
+  const displayedExcludedKeys = isDemoRecommendActive
+    ? demoExcludedKeys
+    : excludedJournalKeys;
+
   const journalCount =
-    activeProject?.recommendation?.journals.filter((j) => {
-      if (excludedJournalKeys.has(normalizeJournalKey(j.name))) return false;
-      return activeProject.input.excludePureEsci ? !isJournalPureEsci(j) : true;
+    displayedRecommendation?.journals.filter((j) => {
+      if (displayedExcludedKeys.has(normalizeJournalKey(j.name))) return false;
+      return isDemoRecommendActive
+        ? true
+        : activeProject?.input.excludePureEsci
+          ? !isJournalPureEsci(j)
+          : true;
     }).length ?? 0;
   const siCount =
-    activeProject?.recommendation?.specialIssues.filter(
-      (si) => !excludedJournalKeys.has(normalizeJournalKey(si.journalName))
+    displayedRecommendation?.specialIssues.filter(
+      (si) => !displayedExcludedKeys.has(normalizeJournalKey(si.journalName))
     ).length ?? 0;
-  const refCount = activeProject?.recommendation?.referenceInsights.length ?? 0;
+  const refCount = displayedRecommendation?.referenceInsights.length ?? 0;
   const subCount = currentSubmissions.length;
+  const checklistCount = Object.keys(activeProject?.checklists ?? {}).length;
 
   return (
     <div className="min-h-screen bg-transparent text-[#233026] flex flex-col">
@@ -1612,12 +1811,15 @@ export default function App() {
               onChangeInput={handleChangeInput}
               onDetectDisciplines={handleDetectDisciplines}
               onRunRecommend={handleRunRecommend}
+              onCopyRecommendPrompt={handleCopyRecommendPrompt}
+              onPreviewDemo={handleActivateDemoRecommend}
+              isDemoActive={isDemoRecommendActive}
             />
           </div>
 
-          {/* Right Column: Empty Onboarding State or Results & Submission Visualization Workbench */}
+          {/* Right Column: Empty Onboarding State, Demo Preview, or Results & Submission Workbench */}
           <div className="lg:col-span-7 xl:col-span-8 space-y-5 min-w-0">
-            {!activeProject ? (
+            {!activeProject && !isDemoRecommendActive ? (
               <section className="nature-card rounded-3xl p-8 sm:p-12 text-center flex flex-col items-center justify-center min-h-[460px]">
                 <WaitingSeedIllustration />
                 <h2 className="text-lg sm:text-xl font-extrabold text-[#233026] tracking-tight">
@@ -1671,8 +1873,115 @@ export default function App() {
                         : '种下第一棵学术小苗（记录投稿）'}
                     </span>
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={handleActivateDemoRecommend}
+                    className="nature-btn h-10 px-4 rounded-full bg-white hover:bg-[#EEF5F0] text-[#2F5D46] border border-[#D4E3D7] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>{isEn ? 'Preview Demo First' : '👀 先看示例效果'}</span>
+                  </button>
                 </div>
               </section>
+            ) : !activeProject && isDemoRecommendActive ? (
+              <>
+                <nav
+                  aria-label={isEn ? 'Demo preview tabs' : '示例预览视图切换'}
+                  className="nature-card rounded-full p-1.5 flex items-center gap-1.5 overflow-x-auto"
+                >
+                  {(
+                    [
+                      {
+                        id: 'journals',
+                        label: isEn ? 'Journals' : '期刊推荐',
+                        count: journalCount,
+                        icon: BookOpen,
+                      },
+                      {
+                        id: 'special-issues',
+                        label: isEn ? 'Special Issues' : '特刊检索',
+                        count: siCount,
+                        icon: Layers,
+                      },
+                      {
+                        id: 'references',
+                        label: isEn ? 'Citation Insights' : '参考文献反推洞察',
+                        count: refCount,
+                        icon: FileSearch,
+                      },
+                    ] as const
+                  ).map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive =
+                      activeTab === tab.id ||
+                      (activeTab !== 'special-issues' &&
+                        activeTab !== 'references' &&
+                        tab.id === 'journals');
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActiveTab(tab.id)}
+                        className={`nature-btn flex-1 min-w-fit h-10 px-4 rounded-full text-xs sm:text-sm inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D46] ${
+                          isActive
+                            ? 'bg-[#2F5D46] text-white font-bold nature-primary-shadow'
+                            : 'text-[#636E5E] font-semibold hover:text-[#233026] hover:bg-[#F6F2E8]'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span>{tab.label}</span>
+                        <span
+                          className={`font-mono-tabular text-xs ${
+                            isActive ? 'text-[#DCFCE7]' : 'text-[#8B9282]'
+                          }`}
+                        >
+                          ({tab.count})
+                        </span>
+                      </button>
+                    );
+                  })}
+                </nav>
+
+                <RecommendationPanels
+                  lang={lang}
+                  showCasMetrics={showCasMetrics}
+                  onToggleShowCasInEn={() => setShowCasInEn((prev) => !prev)}
+                  projectName={isEn ? 'Demo Manuscript' : '示例论文'}
+                  activeSubTab={
+                    activeTab === 'special-issues' || activeTab === 'references'
+                      ? activeTab
+                      : 'journals'
+                  }
+                  recommendation={displayedRecommendation}
+                  submissions={EMPTY_SUBMISSIONS}
+                  excludedJournalKeys={displayedExcludedKeys}
+                  excludePureEsci={false}
+                  isLoading={false}
+                  isLoadingMore={false}
+                  onAddSubmission={handleOpenAddSubmission}
+                  onEditSubmission={handleOpenEditSubmission}
+                  onExcludeJournal={handleExcludeDemoJournal}
+                  onOpenChecklist={(target) => {
+                    handleOpenChecklist(target);
+                    setChecklistDemoTriggerToken((prev) => prev + 1);
+                  }}
+                  onDraftLetter={(target) => {
+                    if (!userApiKey.trim()) {
+                      setNoKeyGuideState({ open: true, context: 'recommend' });
+                      return;
+                    }
+                    setDraftLetterState({ open: true, target });
+                  }}
+                  onSwitchToTracking={() => setActiveTab('tracking')}
+                  onRunRecommend={handleRunRecommend}
+                  onLoadMoreJournals={handleLoadMoreJournals}
+                  isDemoMode={true}
+                  onClearDemo={handleClearDemoRecommend}
+                  onPreviewDemo={handleActivateDemoRecommend}
+                  onCopyRecommendPrompt={handleCopyRecommendPrompt}
+                />
+              </>
             ) : (
             <>
             {/* Result View Capsule Tab Switcher */}
@@ -1706,6 +2015,12 @@ export default function App() {
                     count: subCount,
                     icon: Activity,
                     alert: trackingStats.isStalledOver30Days,
+                  },
+                  {
+                    id: 'checklist',
+                    label: isEn ? 'Format Checklist' : '投稿格式核对',
+                    count: checklistCount,
+                    icon: ClipboardCheck,
                   },
                 ] as const
               ).map((tab) => {
@@ -1768,26 +2083,56 @@ export default function App() {
                 onOpenVaultPrefill={handleOpenVaultPrefill}
                 onOpenVaultEdit={handleOpenVaultEdit}
                 onUnlockVault={handleUnlockVault}
+                onOpenChecklist={(journalName) =>
+                  handleOpenChecklist(journalName ? { journalName } : undefined)
+                }
+              />
+            ) : activeTab === 'checklist' ? (
+              <SubmissionChecklistPanel
+                lang={lang}
+                userApiKey={userApiKey}
+                onRequireApiKey={handleRequireApiKey}
+                onRequireNoKeyGuide={({ journalName, guideText }) =>
+                  setNoKeyGuideState({
+                    open: true,
+                    context: 'checklist',
+                    checklistJournalName: journalName,
+                    checklistGuideText: guideText,
+                  })
+                }
+                demoTriggerToken={checklistDemoTriggerToken}
+                manuscriptTitle={currentInput.title || activeProject!.name}
+                checklists={activeProject!.checklists ?? {}}
+                activeJournalName={activeProject!.activeChecklistJournal ?? ''}
+                activeOfficialUrl={checklistOfficialUrlHint}
+                journalSuggestions={journalSuggestions}
+                onChangeActiveJournal={handleChangeActiveChecklistJournal}
+                onSaveChecklist={handleSaveChecklist}
+                onDeleteChecklist={handleDeleteChecklist}
+                onShowToast={showToast}
               />
             ) : (
               <RecommendationPanels
                 lang={lang}
                 showCasMetrics={showCasMetrics}
                 onToggleShowCasInEn={() => setShowCasInEn((prev) => !prev)}
-                projectName={activeProject.name}
+                projectName={activeProject!.name}
                 activeSubTab={activeTab}
-                recommendation={activeProject.recommendation}
-                submissions={currentSubmissions}
-                excludedJournalKeys={excludedJournalKeys}
-                excludePureEsci={currentInput.excludePureEsci}
+                recommendation={displayedRecommendation}
+                submissions={isDemoRecommendActive ? EMPTY_SUBMISSIONS : currentSubmissions}
+                excludedJournalKeys={displayedExcludedKeys}
+                excludePureEsci={isDemoRecommendActive ? false : currentInput.excludePureEsci}
                 isLoading={isRecommending}
                 isLoadingMore={isLoadingMoreJournals}
                 onAddSubmission={handleOpenAddSubmission}
                 onEditSubmission={handleOpenEditSubmission}
-                onExcludeJournal={handleExcludeJournal}
+                onExcludeJournal={
+                  isDemoRecommendActive ? handleExcludeDemoJournal : handleExcludeJournal
+                }
+                onOpenChecklist={handleOpenChecklist}
                 onDraftLetter={(target) => {
                   if (!userApiKey.trim()) {
-                    handleRequireApiKey();
+                    setNoKeyGuideState({ open: true, context: 'recommend' });
                     return;
                   }
                   setDraftLetterState({ open: true, target });
@@ -1795,6 +2140,10 @@ export default function App() {
                 onSwitchToTracking={() => setActiveTab('tracking')}
                 onRunRecommend={handleRunRecommend}
                 onLoadMoreJournals={handleLoadMoreJournals}
+                isDemoMode={isDemoRecommendActive}
+                onClearDemo={handleClearDemoRecommend}
+                onPreviewDemo={handleActivateDemoRecommend}
+                onCopyRecommendPrompt={handleCopyRecommendPrompt}
               />
             )}
             </>
@@ -1869,6 +2218,19 @@ export default function App() {
                 </span>
               </>
             )}
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#98A696] font-mono-tabular select-none">
+              <span aria-hidden="true">·</span>
+              <span
+                title={
+                  isEn
+                    ? `Version ${APP_VERSION} · Updated ${APP_UPDATED_AT}`
+                    : `当前版本 ${APP_VERSION} · 更新于 ${APP_UPDATED_AT}`
+                }
+                className="cursor-default"
+              >
+                {APP_VERSION}
+              </span>
+            </span>
           </p>
         </div>
       </footer>
@@ -1958,6 +2320,34 @@ export default function App() {
         }}
         onSaveKey={handleSaveUserApiKey}
         onClearKey={handleClearUserApiKey}
+      />
+
+      {/* Gentle 3-Choice Modal when user clicks AI actions without an API Key */}
+      <NoKeyGuideModal
+        isOpen={noKeyGuideState.open}
+        lang={lang}
+        context={noKeyGuideState.context}
+        onClose={() => setNoKeyGuideState((prev) => ({ ...prev, open: false }))}
+        onCopyPrompt={() => {
+          if (noKeyGuideState.context === 'checklist') {
+            handleCopyChecklistPromptFromGuide(
+              noKeyGuideState.checklistJournalName ??
+                activeProject?.activeChecklistJournal ??
+                '',
+              noKeyGuideState.checklistGuideText ?? ''
+            );
+          } else {
+            handleCopyRecommendPrompt();
+          }
+        }}
+        onOpenApiKeyModal={() => handleOpenApiKeyModal(null)}
+        onPreviewDemo={() => {
+          if (noKeyGuideState.context === 'checklist') {
+            handleActivateDemoChecklist();
+          } else {
+            handleActivateDemoRecommend();
+          }
+        }}
       />
 
       {/* One-time Acceptance / Publication Celebration Modal */}

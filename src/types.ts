@@ -156,6 +156,35 @@ export interface ManuscriptInput {
   unexcludedSubmittedJournals?: string[];
 }
 
+export type ChecklistCategoryId =
+  | 'structure'
+  | 'blinding'
+  | 'formatting'
+  | 'figures'
+  | 'references'
+  | 'attachments';
+
+export type ChecklistSourceTag = 'official_guide' | 'verify_official' | 'custom';
+
+export interface ChecklistItem {
+  id: string;
+  categoryId: ChecklistCategoryId;
+  title: string;
+  detail: string;
+  sourceTag: ChecklistSourceTag;
+  checked: boolean;
+}
+
+export interface JournalChecklistRecord {
+  journalName: string;
+  officialUrl?: string;
+  guideExcerpt?: string;
+  usedOfficialGuide: boolean;
+  summaryNote?: string;
+  items: ChecklistItem[];
+  updatedAt: string;
+}
+
 export interface PaperProject {
   id: string;
   name: string;
@@ -165,6 +194,8 @@ export interface PaperProject {
   recommendation: RecommendationResult | null;
   submissions: SubmissionRecord[];
   hasShownCongratsPrompt?: boolean;
+  checklists?: Record<string, JournalChecklistRecord>;
+  activeChecklistJournal?: string;
 }
 
 export interface ReminderLetterResponse {
@@ -174,7 +205,12 @@ export interface ReminderLetterResponse {
   tips: string[];
 }
 
-export type ActiveResultTab = 'journals' | 'special-issues' | 'references' | 'tracking';
+export type ActiveResultTab =
+  | 'journals'
+  | 'special-issues'
+  | 'references'
+  | 'tracking'
+  | 'checklist';
 
 export type JournalPlatform =
   | 'Editorial Manager'

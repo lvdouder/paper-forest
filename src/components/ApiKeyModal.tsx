@@ -244,20 +244,30 @@ export const ApiKeyModal: React.FC<ApiKeyModalProps> = ({
             </div>
           </div>
 
-          {/* Free Key Guide Link */}
-          <a
-            href="https://aistudio.google.com/apikey"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="nature-btn w-full p-3.5 rounded-2xl bg-[#FAF7F0] hover:bg-[#F3ECE0] border border-[#E2D9C5] hover:border-[#CBBF9F] flex items-center justify-between gap-3 group"
-          >
-            <span className="text-xs font-bold text-[#2A523E] group-hover:text-[#1F3F2F]">
+          {/* Concise 3-Step Free Acquisition Guide */}
+          <div className="p-3.5 rounded-2xl bg-[#FAF7F0] border border-[#E2D9C5] space-y-2.5">
+            <div className="text-xs font-bold text-[#233026]">
+              {isEn ? '3-Step Free Setup (No Credit Card Required)' : '3 步免费获取（无需绑卡）'}
+            </div>
+            <p className="text-[11.5px] text-[#4E5E52] leading-relaxed">
               {isEn
-                ? '👉 Get a free API Key from Google AI Studio'
-                : '👉 前往 Google AI Studio 免费获取 API Key'}
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-[#2F5D46] shrink-0" />
-          </a>
+                ? '① Sign in to Google AI Studio → ② Click "Get API key" to create a free key → ③ Paste it above (stored only in your local browser, never uploaded to any server).'
+                : '① 登录 Google AI Studio → ② 点击 Get API key 创建免费密钥 → ③ 粘贴到此处，密钥仅保存在您本地浏览器中，不会上传服务器。'}
+            </p>
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nature-btn w-full px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#F3ECE0] border border-[#E2D9C5] hover:border-[#CBBF9F] flex items-center justify-between gap-3 group"
+            >
+              <span className="text-xs font-bold text-[#2A523E] group-hover:text-[#1F3F2F]">
+                {isEn
+                  ? '👉 Open Google AI Studio to Get Free API Key'
+                  : '👉 前往 Google AI Studio 免费获取 API Key'}
+              </span>
+              <ExternalLink className="w-3.5 h-3.5 text-[#2F5D46] shrink-0" />
+            </a>
+          </div>
 
           {/* Footer Actions */}
           <div className="pt-2 border-t border-[#EAE2D2] flex items-center justify-between gap-3">

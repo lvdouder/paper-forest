@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import {
   AlertCircle,
+  Copy,
+  Eye,
   Plus,
   Search,
   ShieldCheck,
@@ -45,6 +47,9 @@ interface ManuscriptPanelProps {
   onChangeInput: (patch: Partial<ManuscriptInput>) => void;
   onDetectDisciplines: () => void;
   onRunRecommend: () => void;
+  onCopyRecommendPrompt: () => void;
+  onPreviewDemo: () => void;
+  isDemoActive?: boolean;
 }
 
 export const ManuscriptPanel: React.FC<ManuscriptPanelProps> = ({
@@ -60,6 +65,9 @@ export const ManuscriptPanel: React.FC<ManuscriptPanelProps> = ({
   onChangeInput,
   onDetectDisciplines,
   onRunRecommend,
+  onCopyRecommendPrompt,
+  onPreviewDemo,
+  isDemoActive = false,
 }) => {
   const [primaryDraft, setPrimaryDraft] = useState('');
   const [interDraft, setInterDraft] = useState('');
@@ -377,8 +385,8 @@ export const ManuscriptPanel: React.FC<ManuscriptPanelProps> = ({
 
   return (
     <aside className="nature-card rounded-3xl p-5 flex flex-col gap-4">
-      <div className="flex items-center justify-between border-b border-[#EAE2D2] pb-3.5">
-        <div>
+      <div className="flex items-start justify-between gap-2 border-b border-[#EAE2D2] pb-3.5">
+        <div className="min-w-0">
           <h2 className="text-base font-extrabold text-[#233026]">
             {isEn ? 'Manuscript & Target Criteria' : '论文元数据与选刊约束'}
           </h2>
@@ -388,6 +396,23 @@ export const ManuscriptPanel: React.FC<ManuscriptPanelProps> = ({
               : '修改即时自动保存至本地浏览器，选刊时自动读取投稿历史避坑'}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={onPreviewDemo}
+          className={`shrink-0 text-xs font-semibold inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition-colors cursor-pointer whitespace-nowrap ${
+            isDemoActive
+              ? 'bg-[#EAF2EC] text-[#234735] border border-[#C6DCCB]'
+              : 'text-[#2F5D46] hover:text-[#1D3E2D] hover:bg-[#EEF5F0]'
+          }`}
+          title={
+            isEn
+              ? 'Load zero-cost static demo data (does not affect your real records)'
+              : '零消耗预览示例推荐结果（不会影响您的真实论文记录）'
+          }
+        >
+          <Eye className="w-3.5 h-3.5 shrink-0" />
+          <span>{isEn ? 'Preview Demo' : '查看示例效果'}</span>
+        </button>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
@@ -983,29 +1008,47 @@ export const ManuscriptPanel: React.FC<ManuscriptPanelProps> = ({
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={isLoading}
-          className="nature-btn nature-primary-shadow w-full h-11 px-5 rounded-full bg-[#2F5D46] hover:bg-[#234735] disabled:bg-[#7C9C89] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#2F5D46]"
-        >
-          {isLoading ? (
-            <SproutLoader
-              inline
-              label={
-                isEn
-                  ? 'Matching journals, special issues & citation patterns...'
-                  : '正在结合索引库、学科标签与投稿历史智能选刊...'
-              }
-            />
-          ) : (
-            <>
-              <Search className="w-4 h-4" />
-              <span>
-                {isEn ? 'Find Target Journals & Special Issues' : '开始智能选刊与特刊检索'}
-              </span>
-            </>
-          )}
-        </button>
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="nature-btn nature-primary-shadow w-full h-11 px-5 rounded-full bg-[#2F5D46] hover:bg-[#234735] disabled:bg-[#7C9C89] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#2F5D46]"
+          >
+            {isLoading ? (
+              <SproutLoader
+                inline
+                label={
+                  isEn
+                    ? 'Matching journals, special issues & citation patterns...'
+                    : '正在结合索引库、学科标签与投稿历史智能选刊...'
+                }
+              />
+            ) : (
+              <>
+                <Search className="w-4 h-4" />
+                <span>
+                  {isEn ? 'Find Target Journals & Special Issues' : '开始智能选刊与特刊检索'}
+                </span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onCopyRecommendPrompt}
+            className="nature-btn w-full h-10 px-4 rounded-full bg-[#F7FAF7] hover:bg-[#EAF2EC] text-[#2A523E] border border-[#2F5D46]/45 hover:border-[#2F5D46] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+            title={
+              isEn
+                ? 'Copy tailored Markdown prompt for DeepSeek / Kimi / ChatGPT / Gemini Web (no API key required)'
+                : '免 Key 一键复制专属提示词，直接粘贴到 DeepSeek / Kimi / ChatGPT / Gemini 网页版使用'
+            }
+          >
+            <Copy className="w-3.5 h-3.5 text-[#2F5D46] shrink-0" />
+            <span>
+              {isEn ? '📋 Copy Prompt (No Key)' : '📋 免 Key 复制提示词'}
+            </span>
+          </button>
+        </div>
       </form>
     </aside>
   );

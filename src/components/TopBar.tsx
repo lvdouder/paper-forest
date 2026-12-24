@@ -501,10 +501,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onOpenApiKeyModal}
-          className={`nature-btn h-9 px-3.5 inline-flex items-center gap-1.5 text-xs font-bold border rounded-full whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D46] cursor-pointer ${
+          className={`nature-btn h-9 px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold border rounded-full whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D46] cursor-pointer ${
             hasApiKey
-              ? 'text-[#2A523E] bg-[#EFF6EE] hover:bg-[#E2EFE0] border-[#BBD4BF]'
-              : 'text-[#7D5214] bg-[#FBF2DA]/85 hover:bg-[#F6E6BC] border-[#E5C989]'
+              ? 'font-bold text-[#2A523E] bg-[#EFF6EE] hover:bg-[#E2EFE0] border-[#BBD4BF]'
+              : 'text-[#4A5F4E] bg-[#F7F5EE] hover:bg-[#EAEFE6] border-[#D6E0D3]'
           }`}
           title={
             hasApiKey
@@ -512,37 +512,34 @@ export const TopBar: React.FC<TopBarProps> = ({
                 ? 'Gemini API Key connected (stored locally) — click to manage'
                 : 'Gemini API Key 已连接（本地保存）— 点击管理'
               : isEn
-                ? 'No Gemini API Key configured yet — click to add your free key'
-                : '尚未配置 Gemini API Key — 点击填入您自己的免费密钥'
+                ? 'Optional: add your free Gemini API Key for in-app AI cards, or use no-key prompt copy'
+                : '可选配置：填入免费 Gemini API Key 开启站内直出卡片，也可免 Key 复制提示词使用'
           }
         >
           <span aria-hidden="true" className="text-sm leading-none">
             🔑
           </span>
-          <span>{isEn ? 'API Key' : 'API 设置'}</span>
-          <span className="inline-flex items-center gap-1 ml-0.5">
-            <span
-              className={`w-2 h-2 rounded-full shrink-0 ${
-                hasApiKey
-                  ? 'bg-[#2F9E5B] ring-2 ring-[#CBEFD8]'
-                  : 'bg-[#D99B43] ring-2 ring-[#F5DFB0]'
-              }`}
-              aria-hidden="true"
-            />
-            <span
-              className={`hidden xl:inline text-[11px] font-semibold ${
-                hasApiKey ? 'text-[#2F5D46]' : 'text-[#94631A]'
-              }`}
-            >
-              {hasApiKey
-                ? isEn
-                  ? 'Connected'
-                  : '已连接'
-                : isEn
-                  ? 'Not set'
-                  : '未配置'}
+          {hasApiKey ? (
+            <>
+              <span>{isEn ? 'API Key' : 'API 设置'}</span>
+              <span className="inline-flex items-center gap-1 ml-0.5">
+                <span
+                  className="w-2 h-2 rounded-full shrink-0 bg-[#2F9E5B] ring-2 ring-[#CBEFD8]"
+                  aria-hidden="true"
+                />
+                <span className="hidden xl:inline text-[11px] font-semibold text-[#2F5D46]">
+                  {isEn ? 'Connected' : '已连接'}
+                </span>
+              </span>
+            </>
+          ) : (
+            <span>
+              <span className="hidden sm:inline">
+                {isEn ? 'API Key (Optional)' : '配置 API（可选）'}
+              </span>
+              <span className="sm:hidden">{isEn ? 'API' : 'API'}</span>
             </span>
-          </span>
+          )}
         </button>
 
         {/* Compact Bilingual Capsule Toggle (中 / EN) */}

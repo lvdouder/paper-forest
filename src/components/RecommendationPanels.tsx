@@ -7,8 +7,10 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  Copy,
   Download,
   Edit3,
+  Eye,
   FileSignature,
   Info,
   Layers,
@@ -16,6 +18,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Table2,
+  X,
 } from 'lucide-react';
 import { getLocalizedStatusText } from '../i18n/translations';
 import {
@@ -62,10 +65,15 @@ interface RecommendationPanelsProps {
   onAddSubmission: (prefill: PrefillSubmissionPayload) => void;
   onEditSubmission: (record: SubmissionRecord) => void;
   onExcludeJournal: (journalName: string) => void;
+  onOpenChecklist: (target: { journalName: string; officialUrl?: string }) => void;
   onDraftLetter: (target: DraftLetterTarget) => void;
   onSwitchToTracking: () => void;
   onRunRecommend: () => void;
   onLoadMoreJournals: () => void;
+  isDemoMode?: boolean;
+  onClearDemo?: () => void;
+  onPreviewDemo?: () => void;
+  onCopyRecommendPrompt?: () => void;
 }
 
 type JournalSortMode = 'tier' | 'matchScore' | 'impactFactor';
@@ -85,10 +93,15 @@ export const RecommendationPanels: React.FC<RecommendationPanelsProps> = ({
   onAddSubmission,
   onEditSubmission,
   onExcludeJournal,
+  onOpenChecklist,
   onDraftLetter,
   onSwitchToTracking,
   onRunRecommend,
   onLoadMoreJournals,
+  isDemoMode = false,
+  onClearDemo,
+  onPreviewDemo,
+  onCopyRecommendPrompt,
 }) => {
   const [quartileFilter, setQuartileFilter] = useState<'all' | 'q1' | 'q2' | 'non-oa'>('all');
   const [sortBy, setSortBy] = useState<JournalSortMode>('tier');
@@ -248,7 +261,7 @@ export const RecommendationPanels: React.FC<RecommendationPanelsProps> = ({
 
   if (!recommendation) {
     return (
-      <div className="nature-card rounded-3xl p-10 text-center flex flex-col items-center justify-center min-h-[380px]">
+      <div className="nature-card rounded-3xl p-8 sm:p-10 text-center flex flex-col items-center justify-center min-h-[380px]">
         <NatureEmptyIllustration variant="journals" />
         <h3 className="text-base font-bold text-[#233026]">
           {isEn
@@ -258,18 +271,65 @@ export const RecommendationPanels: React.FC<RecommendationPanelsProps> = ({
         <p className="text-sm text-[#636E5E] mt-2 max-w-md leading-relaxed">
           {isEn
             ? 'Enter your title, abstract, disciplines, and target JCR quartiles or indexing databases on the left, then run matching. Previously submitted journals are automatically excluded.'
-            : '在左侧填好论文标题、摘要、学科交叉方向与目标分区/索引库后，点击下方按钮即可开启智能选刊。若已有投稿记录，引擎还会贴心屏蔽已投期刊并规避历史拒稿雷区。'}
+            : '在左侧填好论文标题、摘要、学科交叉方向与目标分区/索引库后，点击下方按钮即可开启智能选刊。若暂未配置 API Key，也可以直接免 Key 复制提示词或预览示例效果。'}
         </p>
-        <button
-          type="button"
-          onClick={onRunRecommend}
-          className="mt-6 h-11 px-6 rounded-full bg-[#2F5D46] hover:bg-[#234735] text-white text-sm font-bold nature-btn nature-primary-shadow"
-        >
-          {isEn ? '🌱 Run Journal Matching Now' : '🌱 立即开始智能选刊'}
-        </button>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onClick={onRunRecommend}
+            className="h-11 px-6 rounded-full bg-[#2F5D46] hover:bg-[#234735] text-white text-sm font-bold nature-btn nature-primary-shadow cursor-pointer"
+          >
+            {isEn ? '🌱 Run Journal Matching Now' : '🌱 立即开始智能选刊'}
+          </button>
+          {onCopyRecommendPrompt && (
+            <button
+              type="button"
+              onClick={onCopyRecommendPrompt}
+              className="h-11 px-5 rounded-full bg-[#F7FAF7] hover:bg-[#EAF2EC] text-[#2A523E] border border-[#2F5D46]/45 hover:border-[#2F5D46] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 nature-btn cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5 text-[#2F5D46]" />
+              <span>{isEn ? '📋 Copy Prompt (No Key)' : '📋 免 Key 复制提示词'}</span>
+            </button>
+          )}
+        </div>
+        {onPreviewDemo && (
+          <button
+            type="button"
+            onClick={onPreviewDemo}
+            className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2F5D46] hover:text-[#1D3E2D] px-3 py-1.5 rounded-full hover:bg-[#EEF5F0] transition-colors cursor-pointer"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>{isEn ? '👀 Preview Interactive Demo First' : '👀 先看示例效果（零消耗体验）'}</span>
+          </button>
+        )}
       </div>
     );
   }
+
+  const demoBanner = isDemoMode ? (
+    <div className="rounded-2xl border border-[#C6DCCB] bg-[#EEF5F0] px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs text-[#264D39]">
+      <div className="flex items-center gap-2 min-w-0">
+        <span aria-hidden="true" className="text-sm shrink-0">
+          👀
+        </span>
+        <span className="font-semibold leading-snug">
+          {isEn
+            ? 'Demo preview data — does not affect your real manuscript records.'
+            : '当前为示例预览数据，不会影响您的真实论文记录'}
+        </span>
+      </div>
+      {onClearDemo && (
+        <button
+          type="button"
+          onClick={onClearDemo}
+          className="nature-btn h-7 px-3 rounded-full bg-white hover:bg-[#F6FBF7] text-[#2A523E] border border-[#B7D0BC] text-xs font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <X className="w-3 h-3" />
+          <span>{isEn ? 'Clear Demo' : '清空示例'}</span>
+        </button>
+      )}
+    </div>
+  ) : null;
 
   if (activeSubTab === 'journals') {
     const baseVisibleCount = recommendation.journals
@@ -297,6 +357,7 @@ export const RecommendationPanels: React.FC<RecommendationPanelsProps> = ({
 
     return (
       <div className="space-y-4">
+        {demoBanner}
         {/* Strategy & Rejection Avoidance Summary */}
         <section className="nature-card rounded-3xl bg-[#FAF7F0] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -669,6 +730,24 @@ export const RecommendationPanels: React.FC<RecommendationPanelsProps> = ({
                             <button
                               type="button"
                               onClick={() =>
+                                onOpenChecklist({
+                                  journalName: journal.name,
+                                  officialUrl: journal.officialUrl,
+                                })
+                              }
+                              title={
+                                isEn
+                                  ? 'Open pre-submission format checklist for this journal'
+                                  : '打开该期刊的投稿格式核对清单'
+                              }
+                              className="h-8 px-2.5 inline-flex items-center gap-1 text-xs font-semibold text-[#2A523E] bg-[#F4F8F2] hover:bg-[#E7F0E5] border border-[#C6D8C8] rounded-full nature-btn cursor-pointer"
+                            >
+                              <span aria-hidden="true">📋</span>
+                              <span>{isEn ? 'Checklist' : '投稿清单'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
                                 onDraftLetter({
                                   journalName: journal.name,
                                   matchReason: journal.matchReason,
@@ -961,6 +1040,25 @@ export const RecommendationPanels: React.FC<RecommendationPanelsProps> = ({
                       <button
                         type="button"
                         onClick={() =>
+                          onOpenChecklist({
+                            journalName: journal.name,
+                            officialUrl: journal.officialUrl,
+                          })
+                        }
+                        title={
+                          isEn
+                            ? 'Open pre-submission format checklist for this journal'
+                            : '带入该期刊名称并打开投稿格式核对清单'
+                        }
+                        className="h-9 px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2A523E] bg-[#F4F8F2] hover:bg-[#E7F0E5] border border-[#C6D8C8] rounded-full transition-all whitespace-nowrap nature-btn cursor-pointer"
+                      >
+                        <span aria-hidden="true">📋</span>
+                        <span>{isEn ? 'Checklist' : '投稿清单'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
                           onDraftLetter({
                             journalName: journal.name,
                             matchReason: journal.matchReason,
@@ -1034,43 +1132,81 @@ export const RecommendationPanels: React.FC<RecommendationPanelsProps> = ({
           </div>
         )}
 
-        {/* Load More (+6 Unique Journals) Action Bar */}
-        <div className="nature-card rounded-3xl bg-[#FAF7F0] px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-center sm:text-left">
-            <p className="text-xs font-bold text-[#233026]">
-              {isEn
-                ? `Showing ${baseVisibleCount} recommended journal(s)`
-                : `当前已展示 ${baseVisibleCount} 本推荐期刊`}
-            </p>
-            <p className="text-[11px] text-[#636E5E] mt-0.5">
-              {isEn
-                ? 'Need more options? Load 6 brand-new journals while excluding all listed & submitted venues.'
-                : '还想看更多备选去处？点击自动排除已推荐与已投期刊，再补充推荐 6 本新期刊。'}
-            </p>
+        {/* Load More (+6 Unique Journals) Action Bar or Demo Prompt CTA */}
+        {isDemoMode ? (
+          <div className="nature-card rounded-3xl bg-[#F4F8F4] border border-[#C6DCCB] px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="text-center sm:text-left">
+              <p className="text-xs font-bold text-[#233026]">
+                {isEn
+                  ? 'Ready to match journals for your own manuscript?'
+                  : '想为自己的论文生成专属选刊方案吗？'}
+              </p>
+              <p className="text-[11px] text-[#546758] mt-0.5">
+                {isEn
+                  ? 'Copy a tailored prompt for free external AI chats, or configure your own free Gemini API Key.'
+                  : '在左侧填入标题与摘要后，可免 Key 一键复制专属提示词，或配置免费 Gemini API Key 站内直出。'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2 shrink-0">
+              {onCopyRecommendPrompt && (
+                <button
+                  type="button"
+                  onClick={onCopyRecommendPrompt}
+                  className="nature-btn h-9 px-4 rounded-full text-xs font-bold text-white bg-[#2F5D46] hover:bg-[#234735] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{isEn ? 'Copy Prompt (No Key)' : '📋 免 Key 复制提示词'}</span>
+                </button>
+              )}
+              {onClearDemo && (
+                <button
+                  type="button"
+                  onClick={onClearDemo}
+                  className="nature-btn h-9 px-3.5 rounded-full text-xs font-semibold text-[#2A523E] bg-white hover:bg-[#EAEFE6] border border-[#CBD6C5] whitespace-nowrap cursor-pointer"
+                >
+                  {isEn ? 'Clear Demo' : '清空示例'}
+                </button>
+              )}
+            </div>
           </div>
-          <button
-            type="button"
-            disabled={isLoadingMore}
-            onClick={onLoadMoreJournals}
-            className="nature-btn h-10 px-5 rounded-full text-xs font-bold text-[#2A523E] bg-[#EAEFE6] hover:bg-[#DCE5D7] disabled:opacity-65 border border-[#BBD4BF] inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
-          >
-            {isLoadingMore ? (
-              <SproutLoader
-                inline
-                label={isEn ? 'Finding 6 more journals...' : '正在为您发掘 6 本新期刊...'}
-              />
-            ) : (
-              <>
-                <RefreshCw className="w-3.5 h-3.5 text-[#2F5D46]" />
-                <span>
-                  {isEn
-                    ? 'Load More Recommendations (+6)'
-                    : '换一批 / 加载更多推荐（+6 本）'}
-                </span>
-              </>
-            )}
-          </button>
-        </div>
+        ) : (
+          <div className="nature-card rounded-3xl bg-[#FAF7F0] px-5 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="text-center sm:text-left">
+              <p className="text-xs font-bold text-[#233026]">
+                {isEn
+                  ? `Showing ${baseVisibleCount} recommended journal(s)`
+                  : `当前已展示 ${baseVisibleCount} 本推荐期刊`}
+              </p>
+              <p className="text-[11px] text-[#636E5E] mt-0.5">
+                {isEn
+                  ? 'Need more options? Load 6 brand-new journals while excluding all listed & submitted venues.'
+                  : '还想看更多备选去处？点击自动排除已推荐与已投期刊，再补充推荐 6 本新期刊。'}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isLoadingMore}
+              onClick={onLoadMoreJournals}
+              className="nature-btn h-10 px-5 rounded-full text-xs font-bold text-[#2A523E] bg-[#EAEFE6] hover:bg-[#DCE5D7] disabled:opacity-65 border border-[#BBD4BF] inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+            >
+              {isLoadingMore ? (
+                <SproutLoader
+                  inline
+                  label={isEn ? 'Finding 6 more journals...' : '正在为您发掘 6 本新期刊...'}
+                />
+              ) : (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 text-[#2F5D46]" />
+                  <span>
+                    {isEn
+                      ? 'Load More Recommendations (+6)'
+                      : '换一批 / 加载更多推荐（+6 本）'}
+                  </span>
+                </>
+              )}
+            </button>
+          </div>
+        )}
 
         {/* Official Partition & Warning Reference Disclaimer */}
         <footer className="rounded-2xl border border-[#E2D9C5] bg-[#FAF7F0] px-4 py-3 text-xs text-[#636E5E] flex items-start sm:items-center gap-2">
@@ -1084,6 +1220,7 @@ export const RecommendationPanels: React.FC<RecommendationPanelsProps> = ({
   if (activeSubTab === 'special-issues') {
     return (
       <div className="space-y-4">
+        {demoBanner}
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <p className="text-xs text-[#636E5E]">
             {isEn
@@ -1305,6 +1442,7 @@ export const RecommendationPanels: React.FC<RecommendationPanelsProps> = ({
 
   return (
     <div className="space-y-4">
+      {demoBanner}
       <div className="nature-card rounded-3xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#EAE2D2]">
           <div>
